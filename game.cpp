@@ -10,17 +10,15 @@
 float player_pos_x = 0.f;
 float player_pos_y = 0.f;
 
+bool dragging = false;
+
+float original_pos_x = 0.f;
+float original_pos_y = 0.f;
+
 internal void
 simulate_game(Input* input, float dt) {
     clear_screen(0xff0000);
 
-    // Process movement
-    float speed = 50.f;
-
-    if (is_down(BUTTON_UP)) player_pos_y += speed * dt;
-    if (is_down(BUTTON_DOWN)) player_pos_y -= speed * dt;
-    if (is_down(BUTTON_RIGHT)) player_pos_x += speed * dt;
-    if (is_down(BUTTON_LEFT)) player_pos_x -= speed * dt;
 
     // Calculate current positions and dimensions
     Vec2 blue_pos = game_to_framebuffer(
@@ -41,11 +39,6 @@ simulate_game(Input* input, float dt) {
 
     Vec2 mouse_pos = game_to_framebuffer(mouse.x, mouse.y);
 
-    // Rectangle collisions
-    bool touching =
-        rect_collision(blue_pos, blue_size, white_pos, white_size) ||
-        rect_collision(blue_pos, blue_size, white2_pos, white2_size);
-
     // Mouse collisions
     bool hovering = point_in_rect(
         mouse_pos, white_pos, white_size
@@ -55,14 +48,53 @@ simulate_game(Input* input, float dt) {
         mouse_pos, white2_pos, white2_size
     );
 
+    bool hovering_blue = point_in_rect(
+        mouse_pos, blue_pos, blue_size
+    );
+
+    if (mouse_pressed(left) && hovering_blue) {
+        dragging = true;
+
+        original_pos_x = player_pos_x;
+        original_pos_y = player_pos_y;
+    }
+
+    if (dragging) {
+        player_pos_x = mouse.x;
+        player_pos_y = mouse.y;
+    }
+
+    if (dragging && mouse_released(left)) {
+        dragging = false;
+
+        if (hovering) {
+            player_pos_x = 30.f;
+            player_pos_y = 30.f;
+        }
+        else if (hovering2) {
+            player_pos_x = -20.f;
+            player_pos_y = 20.f;
+        }
+        else {
+            player_pos_x = original_pos_x;
+            player_pos_y = original_pos_y;
+        }
+    }
+
+    blue_pos = game_to_framebuffer(
+        player_pos_x, player_pos_y
+    );
+
+
+    // Rectangle collisions
+    bool touching =
+        rect_collision(blue_pos, blue_size, white_pos, white_size) ||
+        rect_collision(blue_pos, blue_size, white2_pos, white2_size);
+
     // Determine colours
-    u32 blue_color = touching ? 0xff0000 : 0x0800ff;
+    u32 blue_color = dragging ? 0x00aaff : 0x0800ff;
     u32 white_color = hovering ? 0xff0000 : 0xffffff;
     u32 white2_color = hovering2 ? 0xff0000 : 0xffffff;
-
-    if (mouse_down(left)) {
-        blue_color = 0x080000;
-    }
 
     // Render objects
     draw_rect(30, 30, 10, 10, white_color);
